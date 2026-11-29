@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taller de GitHub</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<main>
+  <p class="tag">Taller · Orion Studios</p>
+  <h1>Quién ya ha hecho su Pull Request</h1>
+  <p class="lead">Cada tarjeta es una página añadida por una persona del taller con su propia Pull Request. Si todavía no sale la tuya, ¡aún no la hemos fusionado!</p>
+  <div id="lista" class="grid"><p class="mut">Cargando…</p></div>
+  <p class="mut">¿Quieres salir aquí? Sigue los pasos del <a href="https://github.com/gtalex1/taller-github#readme">README</a>.</p>
+</main>
+<script>
+const REPO = 'gtalex1/taller-github';
+
+async function leerLista() {
+  // 1) la lista que genera la Action (participantes.json)
+  try {
+    const r = await fetch('participantes.json?' + Date.now());
+    if (r.ok) { const l = await r.json(); if (l.length) return l; }
+  } catch (e) {}
+  // 2) plan B: preguntar a la API de GitHub qué archivos hay en participantes/
+  try {
+    const r = await fetch('https://api.github.com/repos/' + REPO + '/contents/participantes');
+    if (r.ok) {
+      return (await r.json()).map(f => f.name)
+        .filter(n => n.endsWith('.html') && !n.startsWith('_'))
+        .map(n => n.slice(0, -5));
+    }
+  } catch (e) {}
+  return [];
+}
+
+leerLista().then(lista => {
+  const caja = document.getElementById('lista');
+  caja.textContent = '';
+  if (!lista.length) { caja.textContent = 'Todavía no hay nadie. ¡Sé la primera persona!'; return; }
+  lista.forEach(u => {
+    const a = document.createElement('a');
+    a.className = 'user';
+    a.href = 'participantes/' + encodeURIComponent(u) + '.html';
+    const img = document.createElement('img');
+    img.src = 'https://github.com/' + encodeURIComponent(u) + '.png?size=144';
+    img.alt = ''; img.loading = 'lazy';
+    const s = document.createElement('strong');
+    s.textContent = u;
+    a.append(img, s);
+    caja.append(a);
+  });
+});
+</script>
+</body>
+</html>

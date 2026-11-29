@@ -1,0 +1,28 @@
+name: Actualizar lista de participantes
+
+# Cada vez que se fusiona una página nueva en main, regenera participantes.json
+on:
+  push:
+    branches: [main]
+    paths: ['participantes/*.html']
+
+permissions:
+  contents: write
+
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generar participantes.json
+        run: |
+          cd participantes
+          ls *.html | grep -v '^_' | sed 's/\.html$//' | sort | jq -R . | jq -s . > ../participantes.json
+
+      - name: Guardar el cambio
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add participantes.json
+          git diff --cached --quiet || (git commit -m "Actualiza la lista de participantes" && git push)

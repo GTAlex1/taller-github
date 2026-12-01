@@ -1,0 +1,46 @@
+name: Fusionar PR del taller
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+    branches: [main]
+permissions:
+  contents: write
+  pull-requests: write
+  pages: write
+concurrency:
+  group: taller-auto-merge
+  cancel-in-progress: false
+jobs:
+  merge:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validar y fusionar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" | jq -s 'add')
+          if ! jq -e 'length == 1 and all(.[]; .status == "added" and (.filename | test("^participantes/[a-zA-Z0-9][a-zA-Z0-9_-]*[.]html$")))' <<< "$files"; then
+            echo "Revisión manual necesaria."
+            exit 0
+          fi
+          sha=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
+          gh api --method PUT "repos/$REPO/pulls/$PR/merge" -f sha="$sha" -f merge_method=merge
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Actualizar participantes
+        run: |
+          find participantes -maxdepth 1 -type f -name '*.html' ! -name '_*' -printf '%f\n' | sed 's/\.html$//' | sort | jq -R . | jq -s . > participantes.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add participantes.json
+          git diff --cached --quiet || (git commit -m "Actualiza la lista de participantes" && git push)
+      - name: Solicitar publicación de Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh api --method POST "repos/$REPO/pages/builds"
